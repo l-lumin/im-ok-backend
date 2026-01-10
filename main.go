@@ -35,6 +35,7 @@ type RequestBody struct {
 	Subscriber string `json:"subscriber"`
 	Hours      int    `json:"hours"`
 	Secret     string `json:"secret"`
+	Language   string `json:"language"` // en, vn, ja, es
 }
 
 func main() {
@@ -106,6 +107,7 @@ func main() {
 			"lastCheckIn":     firestore.ServerTimestamp,
 			"status":          "PENDING",
 			"magicToken":      token,
+			"language":        req.Language,
 		})
 
 		if err != nil {
@@ -115,8 +117,9 @@ func main() {
 
 		// Send Activation Email
 		link := fmt.Sprintf("%s/api/verify?id=%s&token=%s", AppURL, docID, token)
-		go sendEmail(req.Owner, "Activate I'm OK",
-			fmt.Sprintf("Click this link to activate your monitor: <a href='%s'>ACTIVATE NOW</a>", link))
+
+		subject, body := getEmailContent(req.Language, "activation", link, "", 0)
+		go sendEmail(req.Owner, subject, body)
 
 		c.JSON(http.StatusOK, gin.H{"message": "Monitor Created! Check your email."})
 	})
@@ -178,15 +181,26 @@ func main() {
 			token := data["magicToken"].(string)
 			status := data["status"].(string)
 
+			// Fetch user's language (default to en)
+			lang := "en"
+			if val, ok := data["language"].(string); ok {
+				lang = val
+			}
+
 			// 1. WARNING (4 hours remaining)
 			if hoursPassed >= float64(timeoutHours-4) && hoursPassed < float64(timeoutHours) && status == "ACTIVE" {
 				link := fmt.Sprintf("%s/api/verify?id=%s&token=%s", AppURL, doc.Ref.ID, token)
-				go sendEmail(owner, "⚠️ Check-in Reminder", fmt.Sprintf("Time is running out. <a href='%s'>Click to Check In</a>", link))
+
+				subject, body := getEmailContent(lang, "warning", link, "", 0)
+				go sendEmail(owner, subject, body)
+
 				doc.Ref.Update(ctx, []firestore.Update{{Path: "status", Value: "WARNING_SENT"}})
 				logs = append(logs, "Warned "+owner)
 			} else if hoursPassed >= float64(timeoutHours) && status != "TRIGGERED" {
 				// 2. TRIGGER (Time is up)
-				go sendEmail(sub, "🚨 URGENT: I'm OK Alert", fmt.Sprintf("User %s has NOT checked in for %d hours.", owner, timeoutHours))
+				subject, body := getEmailContent(lang, "alert", "", fmt.Sprintf("%d", timeoutHours), timeoutHours)
+				go sendEmail(sub, subject, body)
+
 				doc.Ref.Update(ctx, []firestore.Update{{Path: "status", Value: "TRIGGERED"}})
 				logs = append(logs, "Triggered alert for "+owner)
 			}
