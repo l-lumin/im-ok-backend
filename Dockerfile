@@ -9,7 +9,7 @@ RUN go mod download
 
 # Copy source and build
 COPY . .
-RUN go build -o server main.go
+RUN go build -o server .
 
 # Start a fresh, small image for production
 FROM alpine:latest
