@@ -64,8 +64,9 @@ func main() {
 	r := gin.Default()
 
 	// 3. CORS (Security)
+	// Allow all origins for now to fix connection issues
 	r.Use(cors.New(cors.Config{
-		AllowOrigins:     []string{FrontendURL, "http://localhost:3000"},
+		AllowAllOrigins:  true,
 		AllowMethods:     []string{"POST", "GET", "OPTIONS"},
 		AllowHeaders:     []string{"Content-Type"},
 		ExposeHeaders:    []string{"Content-Length"},
