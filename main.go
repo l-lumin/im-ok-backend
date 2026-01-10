@@ -118,7 +118,7 @@ func main() {
 		// Send Activation Email
 		link := fmt.Sprintf("%s/api/verify?id=%s&token=%s", AppURL, docID, token)
 
-		subject, body := getEmailContent(req.Language, "activation", link, "", 0)
+		subject, body := getEmailContent(req.Language, "activation", link, "", link, 0)
 		go sendEmail(req.Owner, subject, body)
 
 		c.JSON(http.StatusOK, gin.H{"message": "Monitor Created! Check your email."})
@@ -187,18 +187,21 @@ func main() {
 				lang = val
 			}
 
+			// Unsubscribe Link
+			unsubLink := fmt.Sprintf("%s/api/unsubscribe?id=%s&token=%s", AppURL, doc.Ref.ID, token)
+
 			// 1. WARNING (4 hours remaining)
 			if hoursPassed >= float64(timeoutHours-4) && hoursPassed < float64(timeoutHours) && status == "ACTIVE" {
 				link := fmt.Sprintf("%s/api/verify?id=%s&token=%s", AppURL, doc.Ref.ID, token)
 
-				subject, body := getEmailContent(lang, "warning", link, "", 0)
+				subject, body := getEmailContent(lang, "warning", link, "", unsubLink, 0)
 				go sendEmail(owner, subject, body)
 
 				doc.Ref.Update(ctx, []firestore.Update{{Path: "status", Value: "WARNING_SENT"}})
 				logs = append(logs, "Warned "+owner)
 			} else if hoursPassed >= float64(timeoutHours) && status != "TRIGGERED" {
 				// 2. TRIGGER (Time is up)
-				subject, body := getEmailContent(lang, "alert", "", fmt.Sprintf("%d", timeoutHours), timeoutHours)
+				subject, body := getEmailContent(lang, "alert", "", fmt.Sprintf("%d", timeoutHours), unsubLink, timeoutHours)
 				go sendEmail(sub, subject, body)
 
 				doc.Ref.Update(ctx, []firestore.Update{{Path: "status", Value: "TRIGGERED"}})
